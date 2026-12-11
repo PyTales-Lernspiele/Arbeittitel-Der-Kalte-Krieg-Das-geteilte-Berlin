@@ -21,3 +21,31 @@ details{margin:.9rem 0 0;border-top:1px solid var(--line);padding:.72rem 0;color
 @media(max-width:760px){header{height:59px}.division{display:none}.mast{font-size:1.35rem}.quiet{font-size:.84rem}.layout,.hero{display:flex;flex-direction:column;gap:1.2rem}.plate{position:relative;top:0;width:100%;padding:4px 4px 0}.plate img{aspect-ratio:2.4;object-position:center 42%}.plate figcaption{padding:.4rem;font-size:.77rem}.hero{gap:0;min-height:0}.hero .plate{order:0}.hero .plate img{position:static;aspect-ratio:2.1}.hero article{padding:1.35rem}.hero article:before{display:none}.hero h1{font-size:2.75rem}.hero .copy{font-size:1.06rem}.hero .subtitle{margin:0 0 .8rem}.toolbar{margin-bottom:.75rem}.copy{font-size:1.13rem}article{width:100%}h1{font-size:2.1rem}.primary,.choice{min-height:45px}}
 @media(prefers-reduced-motion:no-preference){.layout article{animation:arrive .32s ease-out both}.plate img{animation:develop .55s ease-out both}.result,dialog[open]{animation:arrive .22s ease-out}.choice:hover{transform:translateX(3px)}.primary:hover{transform:translateY(-2px)}@keyframes arrive{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:none}}@keyframes develop{from{opacity:.75;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Scene cuts, the chapter rule and the journal respond to navigation. */
+.plate{isolation:isolate}
+.plate figcaption{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+.picture-button{flex:none;padding:.2rem .4rem;border:1px solid var(--line);border-radius:3px;color:var(--accent);background:var(--paper);font:500 .72rem/1.5 system-ui}
+.hero figcaption{display:none}.full-picture{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
+.previous-picture{position:absolute;inset:8px 8px auto;width:calc(100% - 16px)!important;pointer-events:none;z-index:1}
+.journal-goal{border-left:3px solid var(--accent);padding-left:1rem;font:italic 1.1rem/1.5 Georgia,serif}
+.layout[data-stage=result] .result{position:relative;overflow:hidden}
+body .plate .illustration{animation:none}
+@media(prefers-reduced-motion:no-preference){
+ .chapter-arrival .kicker::after{content:"";display:block;width:4rem;height:2px;background:var(--accent);margin-top:.65rem;transform-origin:left;animation:draw-rule .55s ease-out both}
+ .plate .previous-picture{animation:scene-cut .48s ease-out both}
+ dialog[open] ol{transform-origin:top left;animation:unfold .3s ease-out both}
+ .result:before{content:"";position:absolute;left:0;top:0;width:3px;height:100%;background:var(--accent);transform-origin:top;animation:draw-margin .4s ease-out}
+ @keyframes scene-cut{from{opacity:1}to{opacity:0}}
+ @keyframes draw-rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+ @keyframes draw-margin{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+ @keyframes unfold{from{opacity:.55;transform:perspective(600px) rotateX(-4deg)}to{opacity:1;transform:none}}
+}
+@media(max-width:760px){.previous-picture{inset:4px 4px auto;width:calc(100% - 8px)!important}.plate img{aspect-ratio:1.9;object-position:center 42%}.hero .plate img{aspect-ratio:1.65}}
+
+.story-act{margin:.25rem 0 .45rem;font:italic 1.12rem/1.35 Georgia,serif;color:var(--accent)}
+
+.outcome-object{display:block;position:relative;float:right;margin:0 0 .45rem .8rem;color:var(--accent);width:1.85rem;height:1.35rem;border-bottom:2px dashed currentColor}
+.outcome-object::before,.outcome-object::after{content:"";position:absolute}
+.outcome-object::before{height:2px;width:1.3rem;bottom:.35rem;right:.1rem;background:currentColor;transform:rotate(-42deg)}.outcome-object::after{width:.24rem;height:.10rem;right:.02rem;bottom:.7rem;border:1px solid currentColor;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.outcome-object::before{animation:object-detail .8s ease-out both}@keyframes object-detail{0%{transform:translate(.2rem,-.4rem) rotate(-48deg)}55%{transform:translate(-.14rem,.26rem) rotate(-35deg)}100%{transform:rotate(-42deg)}}}
