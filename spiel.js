@@ -2,288 +2,305 @@
 
 const game = document.querySelector('#game');
 const panel = document.querySelector('#panel');
-const saveKey = 'pytales:' + story.title;
-let history = [];
-let view = 'cover';
-let earlierEdition = false;
-let previousPicture;
-let previousChapter;
-
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (className) node.className = className;
+const albumTitle = document.querySelector('#panelTitle');
+const panelBody = document.querySelector('#panelBody');
+const saveKey = 'pytales:minnas-tuer:3';
+let state;
+let cover = true;
+let previousArt = '';
+let storageAvailable = true;
+let earlierAlbum = false;
+const icons = {
+  key:'<circle cx="7.5" cy="8" r="4.3"/><path d="m10.5 11 8.5 8.5 2-2-2-2 1.5-1.5-2-2-1.5 1.5-4-4"/>',
+  book:'<path d="M3 5.5c2-1 5.4-1.1 9 1.2 3.6-2.3 7-2.2 9-1.2v13c-2-1-5.4-1.1-9 1.2-3.6-2.3-7-2.2-9-1.2zM12 7v12"/>',
+  archive:'<path d="m4 8 8-4 8 4M4 9h16M5 19h14M3 21h18M7 11v6m5-6v6m5-6v6"/>',
+  pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  zoom:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/>'
+};
+function icon(key) {
+  const box = document.createElement('span');
+  box.className='icon';
+  box.setAttribute('aria-hidden','true');
+  box.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>';
+  return box;
+}
+function el(tag,cls='',str='') {
+  const node=document.createElement(tag);
+  if(cls) node.className=cls;
+  if(str) node.textContent=str;
   return node;
 }
-
-function button(label, style, action) {
-  const node = element('button', label, style);
-  node.type = 'button';
-  node.addEventListener('click', action);
+function button(label,cls,act) {
+  const node=el('button',cls,label);
+  node.type='button';
+  node.addEventListener('click',act);
   return node;
 }
-
-function heading(tag, text) {
-  const title = element(tag, text);
-  title.tabIndex = -1;
-  return title;
-}
-
-function destination(choice, path) {
-  if (earlierEdition && choice.previousTarget) return choice.previousTarget;
-  if (!choice.target.startsWith('schluss-')) return choice.target;
-  const branch = path.find(item => story.routeEndings[item.scene]);
-  if (branch) return story.routeEndings[branch.scene];
-  const secondLife = path.some(item => item.scene === story.endingRouteScene);
-  return 'ende-' + ((secondLife ? 2 : 0) + Number(choice.target.slice(-1)));
-}
-
-function available(choice, path) {
-  return !choice.requires || path.some(item => item.scene === choice.requires);
-}
-
-function currentKey() {
-  const last = history.at(-1);
-  if (!last || view === 'result') return last?.scene || 'start';
-  return destination(story.scenes[last.scene].choices[last.pick], history);
-}
-
 function persist() {
-  try { localStorage.setItem(saveKey, JSON.stringify({history, view, edition: 2, earlierEdition})); } catch { /* Play continues without storage. */ }
-}
-
-function restore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(saveKey));
-    if (!saved || !['scene', 'result', 'ending'].includes(saved.view) || !Array.isArray(saved.history)) return;
-    const oldBranchVisited = saved.history.some(item => /^weg-(?:[3-9]|1[01])(?:-|$)/.test(item?.scene));
-    earlierEdition = saved.earlierEdition === true || (!saved.edition && oldBranchVisited);
-    let key = 'start';
-    const prior = [];
-    for (const item of saved.history) {
-      if (item.scene !== key || !Number.isInteger(item.pick)) return;
-      const choice = story.scenes[key]?.choices[item.pick];
-      if (!choice || !available(choice, prior)) return;
-      prior.push(item);
-      key = destination(choice, prior);
-    }
-    if (saved.view === 'result' && !saved.history.length) return;
-    if (saved.view === 'ending' && !story.endings[key]) {
-      if (!story.scenes[key]) return;
-      saved.view = 'scene'; // Earlier releases ended at what is now the second act.
-    }
-    if (saved.view === 'scene' && !story.scenes[key]) return;
-    history = saved.history;
-    view = saved.view;
-  } catch { /* Missing or obsolete save. */ }
+    localStorage.setItem(saveKey,JSON.stringify({edition:3,name:state.name,picks:state.events.map(e=>e.id)}));
+  } catch {storageAvailable=false;}
 }
-
-function openPanel(title, content) {
-  panel.querySelector('h2').textContent = title;
-  panel.querySelector('#panelBody').replaceChildren(...content);
+try {
+  state=Spiel.recover(JSON.parse(localStorage.getItem(saveKey)));
+  earlierAlbum=Boolean(localStorage.getItem('pytales:Der Schlüssel zu Minnas Tür'));
+} catch {storageAvailable=false;}
+function go(id) {state=Spiel.advance(state,id);persist();render(true);}
+function openPanel(title,nodes) {
+  albumTitle.textContent=title;
+  panelBody.replaceChildren(...nodes);
   if (!panel.open) panel.showModal();
+  panel.scrollTop=0;
 }
-
-function showSources() {
-  const entries = story.sources.map(([publisher,title,url,note]) => {
-    const row = element('li');
-    const link = element('a', publisher + ' · ' + title);
-    link.href = url;
-    row.append(link, element('p', note));
+function external(url,label) {
+  const a=el('a','source-link',label);
+  a.href=url;
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  return a;
+}
+function sourceItems(items) {
+  return items.map(src=>{
+    const row=el('section','source');
+    row.append(el('h3','',src.title),el('p','source-ref',src.location),el('p','',src.note),external(src.url,'Zur Quelle ↗'));
+    if(src.proofUrl && src.proofUrl!==src.url) row.append(external(src.proofUrl,'Zur erschlossenen Fundstelle ↗'));
     return row;
   });
-  const list = element('ul');
-  list.append(...entries);
-  openPanel('Quellen & Spielwelt', [element('p', story.role), element('p','Die Figuren und ihre Gespräche sind erfunden. Die eigens illustrierten Szenen sind Rekonstruktionen.'),list]);
 }
-
-function journal() {
-  const list = element('ol');
-  for (const item of history) {
-    const scene = story.scenes[item.scene];
-    const choice = scene.choices[item.pick];
-    const row = element('li');
-    row.append(element('strong',choice.label), element('p',choice.result || story.scenes[choice.target]?.text || story.endings[choice.target]?.text));
-    list.append(row);
+function showSources(chapter) {
+  const intro=el('p','', 'Die Familie, ihr Kiosk, die Wohnung und ihre Briefe sind erfunden. Die Illustrationen zeigen diese erzählte Welt. Für den Weg, die Sperren und die Besuchsregeln gelten die folgenden Belege.');
+  let records=Quellen;
+  const figuren=el('p','source-ref','Die Spielfigur ist deutsche Zivilistin mit ständigem Wohnsitz in Neukölln, 1948 siebzehn Jahre alt. Minna und ihre Mutter wohnen gemeinsam in Friedrichshain. Niemand in der Familie hat einen dienstlichen Grenzausweis.');
+  const nodes=[intro,figuren];
+  if(Number.isInteger(chapter)) {
+    const ids=Besuche[chapter].sources;
+    records=Quellen.filter(src=>ids.includes(src.id));
+    nodes.push(el('p','eyebrow',Besuche[chapter].date));
   }
-  if (!history.length) return element('p','Deine erste Entscheidung steht noch aus.');
-  return list;
+  nodes.push(...sourceItems(records));
+  if(Number.isInteger(chapter)) nodes.push(button('Alle Quellen ansehen','text-button',()=>showSources()));
+  openPanel('Quellen zum Familienweg',nodes);
 }
-
-function plate(index, animatePicture) {
-  const figure = element('figure', '', 'plate');
-  const img = element('img');
-  img.src = 'bilder/szene-' + index + '.webp';
-  img.alt = story.images[index];
-  img.width = 512;
-  img.height = 512;
-  img.className = 'illustration';
-  const caption = element('figcaption');
-  caption.append(element('span', story.images[index]));
-  const enlarge = button('Vergrößern', 'picture-button', () => {
-    const full = img.cloneNode();
-    full.className = 'full-picture';
-    openPanel('Szenenbild', [full, element('p', story.images[index])]);
+const bildtexte = {
+  strasse:[
+    'Eine junge Frau trägt ihr Päckchen am grünen Kiosk vorbei.',
+    'Am Kiosk stehen eine Frau und ein Radfahrer im Gespräch.',
+    'Vor demselben Kiosk lesen Nachbarn auf der Kreuzberger Seite.',
+    'Der Baum vor Lottes Kiosk ist kahl. Im Fenster gegenüber brennt Licht.'
+  ],
+  kueche:[
+    'Neben der Tretmaschine halten Minna und ihre Nichte ein kleines Stück Stoff.',
+    'Am selben Tisch breiten die beiden Frauen einen hellen Bogen Stoff aus.',
+    'Minna sitzt allein am Fenster mit einem Brief. Diese Ansicht gehört zu ihrer Erzählung aus Friedrichshain.',
+    'Zwei Frauen rücken am Nähtisch zusammen. Neben ihnen brennen zwei Kerzen.'
+  ]
+};
+function albumBilder() {
+  const events=[...state.events,{scene:state.scene,chapter:state.chapter}];
+  const options=[];
+  for(const [kind,captions] of Object.entries(bildtexte)) {
+    const seen=new Set(events.filter(e=>Szenen[e.scene].art===kind).map(e=>e.chapter));
+    for(const c of seen) options.push({kind,c,caption:captions[c]});
+  }
+  if(options.length===0) return null;
+  const details=el('details','album-bilder');
+  const label=el('label','name-label','Ansicht aus deinem Spielweg');
+  const select=el('select','album-select');
+  select.id='album-bildwahl';label.htmlFor=select.id;
+  for(const [index,opt] of options.entries()){
+    const item=el('option','',(opt.kind==='strasse'?'Am Kiosk':'In Minnas Küche')+' · '+Besuche[opt.c].year);
+    item.value=String(index);select.append(item);
+  }
+  const figure=el('figure','album-plate');
+  const caption=el('figcaption');
+  caption.setAttribute('aria-live','polite');
+  function choose(){
+    const opt=options[select.selectedIndex];
+    const img=el('img');
+    img.src='bilder/'+opt.kind+'-'+Besuche[opt.c].year+'.webp';img.alt=opt.caption;
+    const prev=figure.querySelector('img');
+    if(prev && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      prev.alt='';prev.className='album-fade';
+      prev.addEventListener('animationend',()=>prev.remove(),{once:true});
+      figure.querySelectorAll('.album-fade').forEach(old=>{if(old!==prev) old.remove();});
+    } else if(prev) prev.remove();
+    figure.prepend(img);
+    caption.textContent=opt.caption;
+  }
+  select.addEventListener('change',choose);
+  figure.append(caption);choose();
+  details.append(el('summary','','Straße und Küche wiedersehen'),label,select,figure);
+  return details;
+}
+function showAlbum() {
+  const notes=state?.events.filter(e=>e.record)||[];
+  const nodes=[];
+  if(!notes.length) nodes.push(el('p','','Hier bewahrst du auf, was du auf dem Weg zu Minna erlebst. Dein erster Eintrag entsteht am Kiosk.'));
+  else {
+    nodes.push(el('p','personal-line','Aus den Aufzeichnungen von '+state.name));
+    const bilder=albumBilder();
+    if(bilder) nodes.push(bilder);
+    for(const [chapter,visit] of Besuche.entries()){
+      const items=notes.filter(e=>e.chapter===chapter);
+      if(!items.length) continue;
+      nodes.push(el('h3','album-year',String(visit.year)));
+      const list=el('ul','album-notes');
+      items.forEach(item=>list.append(el('li','',item.record)));
+      nodes.push(list);
+    }
+  }
+  openPanel('Deine Erinnerungen',nodes);
+}
+function showVisit(i) {
+  const visit=Besuche[i];
+  const text=[
+    'Eine Nadel und ein Schlüssel. Beim ersten Besuch lernst du den Weg von Neukölln in Minnas Küche kennen.',
+    'Du kehrst zur selben Tür zurück. Am Kiosk und in der Küche erinnert man sich an dein Versprechen.',
+    'Am Kiosk ist der Weg für dich zu Ende. In einem Brief greift Minna euer altes Zeichen wieder auf.',
+    'Für einen Weihnachtstag gibt es die Möglichkeit zu einem genehmigten Verwandtenbesuch in Ost-Berlin.'
+  ][i];
+  openPanel(visit.title,[el('p','eyebrow',visit.date),el('p','',text),button('Historische Belege zu diesem Tag','text-button',()=>showSources(i))]);
+}
+function timeline(current=-1) {
+  const footer=el('section','timeline');
+  const label=el('h2','timeline-label','Die vier Besuche');
+  footer.append(label);
+  const items=el('div','years');
+  Besuche.forEach((v,i)=>{
+    const b=button('','year'+(i===current?' active':''),()=>showVisit(i));
+    if(i===current) b.setAttribute('aria-current','step');
+    b.append(el('span','date-dot'),el('strong','',String(v.year)),el('span','year-desc',v.title));
+    items.append(b);
   });
-  caption.append(enlarge);
-  figure.append(img, caption);
-  if (animatePicture && previousPicture !== undefined && previousPicture !== index && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const previous = element('img', '', 'previous-picture');
-    previous.alt = '';
-    previous.setAttribute('aria-hidden', 'true');
-    previous.src = 'bilder/szene-' + previousPicture + '.webp';
-    figure.append(previous);
-    previous.addEventListener('animationend', () => previous.remove(), {once:true});
-  }
-  previousPicture = index;
-  return figure;
+  footer.append(items);
+  return footer;
 }
-
-function go(next) {
-  view = next;
+function begin(name) {
+  state=Spiel.newGame(name);
+  previousArt='';
+  cover=false;
   persist();
+  if(panel.open) panel.close();
   render(true);
 }
-
-function actTitle(chapter) {
-  if (chapter <= 2 || (chapter === 3 && !history.some(item => item.scene === 'weg-2'))) return story.acts[0];
-  const second = history.some(item => item.scene === story.endingRouteScene);
-  if (chapter <= 11) return story.acts[second ? 2 : 1];
-  if (chapter <= 14) return story.acts[3];
-  return story.acts[chapter <= 16 ? 4 : 5];
+function form() {
+  const f=el('form','start-form');
+  const label=el('label','name-label','Wie heißt deine Figur?');
+  label.htmlFor='figur-name';
+  const input=el('input','name-input');
+  input.id='figur-name';input.name='figur';input.maxLength=32;input.value='Käthe';input.autocomplete='off';
+  const submit=el('button','primary','Den ersten Besuch beginnen');
+  submit.type='submit';submit.append(icon('arrow'));
+  const line=el('div','start-row');
+  line.append(input,submit); f.append(label,line);
+  f.addEventListener('submit',e=>{e.preventDefault();begin(input.value);});
+  return f;
 }
-
-function chapterCount() { return earlierEdition ? 9 : story.chapters; }
-
-function showJournal() {
-  const subject = element('p',story.goal,'journal-goal');
-  const log = journal();
-  const content = [subject,log];
-  if (earlierEdition) {
-    content.push(button('Am früheren Abzweig weiterspielen', 'primary', () => {
-      const gate = history.findIndex(item => story.scenes[item.scene]?.choices[item.pick].previousTarget);
-      if (gate < 0) return;
-      openConfirmation(gate);
-    }));
-  }
-  openPanel('Dein Spielweg',content);
+function askRestart() {
+  openPanel('Ein neues Familienalbum beginnen?',[
+    el('p','','Ein neuer Durchgang ersetzt den gespeicherten Spielweg von '+state.name+' auf diesem Gerät.'),
+    form(),button('Meinen Spielweg behalten','text-button',()=>panel.close())
+  ]);
 }
-
-function openConfirmation(gate) {
-  const body = panel.querySelector('#panelBody');
-  body.replaceChildren(element('p','Deine bisherigen Entscheidungen bis zur Wahl des Lebenswegs bleiben erhalten. Die späteren Kapitel spielst du in der erweiterten Fassung erneut.'),
-    button('Erweiterte Kapitel beginnen','primary',()=>{
-      history = history.slice(0,gate+1);
-      earlierEdition = false;
-      panel.close();
-      go('scene');
-    }),button('Zurück zum Spielweg','quiet',showJournal));
-}
-
-function toolbar(chapter) {
-  const bar = element('div','','toolbar');
-  const progress = element('div','','progress');
-  progress.setAttribute('aria-label','Kapitel ' + chapter + ' von ' + chapterCount());
-  for (let i=1; i<=chapterCount(); i++) progress.append(element('span','',i<=chapter?'on':''));
-  bar.append(progress,button('Dein Spielweg','quiet',showJournal));
-  return bar;
-}
-
-function recall(scene) {
-  const before = view === 'result' ? history.slice(0,-1) : history;
-  for (const item of before.slice().reverse()) {
-    const memory = scene.recalls[item.scene + ':' + item.pick];
-    if (memory) return memory;
-  }
-}
-
-function barTitle(body, title, chapter) {
-  const subtitle = element('p', actTitle(chapter), 'story-act');
-  body.insertBefore(subtitle,title);
-}
-
-function render(focus = false) {
-  game.replaceChildren();
-  const layout = element('div','','layout');
-  const body = element('article');
-  let art = 0;
-  let title;
-  let chapter;
-  if (view === 'cover') {
-    art = story.coverArt;
-    layout.classList.add('hero');
-    title = heading('h1',story.title);
-    body.append(element('p',story.period,'kicker'),title,element('p',story.subtitle,'subtitle'),
-      element('p',story.intro,'copy'),element('p',story.goal,'role'),button('Spiel beginnen →','primary',()=>go('scene')));
-  } else if (view === 'ending') {
-    art = story.endArt;
-    const ending = story.endings[currentKey()];
-    title = heading('h1', ending.title);
-    body.append(element('p',story.title + ' · Epilog','kicker'),title,element('p',ending.text,'copy'));
-    for (const item of history) {
-      const echo = story.afterword?.[item.scene + ':' + item.pick];
-      if (echo) body.append(element('p',echo,'context'));
-    }
-    const log = element('details');
-    log.append(element('summary','Deinen Weg nachlesen'),journal());
-    body.append(log,button('Anderen Weg spielen →','primary',()=>{history=[]; earlierEdition=false; go('scene');}));
+function coverPage() {
+  const layout=el('section','cover-layout');
+  const copy=el('div','cover-copy');
+  const meta=el('p','cover-meta');
+  meta.append(el('span','short-rule'),document.createTextNode('Berlin  ·  1948 — 1963'));
+  const h=el('h1','cover-title');
+  h.append(document.createTextNode('Der Schlüssel'),el('span','title-line'),document.createTextNode('zu '),el('em','','Minnas Tür'));
+  h.tabIndex=-1;
+  copy.append(meta,h,el('p','cover-deck','Eine Familie in der geteilten Stadt'),
+    el('p','cover-intro','Zuerst bringst du deiner Tante nur eine Nadel. Fünfzehn Jahre später hast du noch immer ihren Schlüssel. Was brauchst du, um die Tür wieder zu erreichen?'));
+  if(state){
+    const row=el('div','resume');
+    row.append(el('span','name-label','Familienalbum von '+state.name+' · '+Besuche[state.chapter].year));
+    const resume=button(Szenen[state.scene].end?'Zum Schlussbild':'Spiel fortsetzen','primary',()=>{cover=false;render(true);});
+    resume.append(icon('arrow'));row.append(resume,button('Neu beginnen','text-button',askRestart));copy.append(row);
   } else {
-    const key = currentKey();
-    const scene = story.scenes[key];
-    chapter = earlierEdition && scene.chapter > 11 ? scene.chapter-8 : scene.chapter;
-    game.append(toolbar(chapter));
-    art = scene.art;
-    title = heading('h1',scene.title);
-    body.append(element('p','Kapitel ' + chapter + ' / ' + chapterCount() + ' · ' + scene.place,'kicker'),title);
-    if (!earlierEdition) barTitle(body, title, chapter);
-    const memory = recall(scene);
-    if (memory) {
-      const previous = element('aside','','memory');
-      previous.append(element('small','Aus deinem Spielweg'),element('p',memory));
-      body.append(previous);
-    }
-    body.append(element('p',(earlierEdition && scene.previousText) || scene.text,'copy'));
-    if (view === 'scene') {
-      scene.choices.forEach((choice,pick)=>{
-        if (!available(choice,history)) return;
-        const option = button(choice.label,'choice',()=>{
-          history.push({scene:key,pick});
-          go(choice.immediateEnd ? 'ending' : choice.immediate ? 'scene' : 'result');
-        });
-        if (choice.requires) option.title = 'Durch deine frühere Entscheidung verfügbar';
-        const arrow = element('span','→','arrow');
-        arrow.setAttribute('aria-hidden','true');
-        option.append(arrow);
-        body.append(option);
-      });
-    } else {
-      const chosen = scene.choices[history.at(-1).pick];
-      const result = element('div','','result');
-      const motif = element('span','','outcome-object');
-      motif.setAttribute('aria-hidden','true');
-      result.append(motif,element('strong',chosen.label),element('p',chosen.result));
-      const isEnd = Boolean(story.endings[destination(chosen,history)]);
-      body.append(result,button(isEnd?'Zum Epilog →':'Weiter →','primary',()=>go(isEnd?'ending':'scene')));
-    }
-    const note = element('details');
-    note.append(element('summary','Historischer Hintergrund'),element('p',scene.note));
-    body.append(note);
+    copy.append(form());
+    if(earlierAlbum) copy.append(el('p','legacy-note','Die vier neuen Besuche haben ein eigenes Album. Dein Spielstand der früheren Ausgabe bleibt im Browser gespeichert.'));
   }
-  layout.dataset.stage = view;
-  if (chapter && chapter !== previousChapter) layout.classList.add('chapter-arrival');
-  previousChapter = chapter;
-  layout.append(plate(art, view === 'scene'),body);
-  game.append(layout);
-  if (focus) {
-    window.scrollTo(0,0);
-    const target = view === 'result' ? body.querySelector('.result') : title;
-    target.tabIndex = -1;
-    target.focus({preventScroll:true});
-    if (view === 'result') target.scrollIntoView({block:'nearest'});
-  }
+  const frame=el('figure','cover-art');
+  const img=el('img');img.src='bilder/umschlag.webp';img.alt='Ein alter Messingschlüssel am blauen Garn, Briefpapier und eine Nähmaschine.';img.width=1380;img.height=920;img.fetchPriority='high';
+  const cap=el('figcaption','cover-caption');cap.append(el('span','object-rule'),el('span','','Minnas Wohnungsschlüssel'));
+  frame.append(img,cap); layout.append(copy,frame);
+  return [layout,timeline()];
 }
-
-document.querySelector('#sources').addEventListener('click',showSources);
+const plateLabels={
+  strasse:'Am Kiosk vor der Oberbaumbrücke',kueche:'Am Fenster in Minnas Küche',
+  umschlag:'Der Schlüssel am blauen Garn',treppe:'Im Treppenhaus bei Minna',brief:'Der Brief auf dem Küchentisch'
+};
+function illustration(scene) {
+  const type=scene.art;
+  const dated=['strasse','kueche'].includes(type);
+  const src='bilder/'+type+(dated?'-'+Besuche[state.chapter].year:'')+'.webp';
+  const fig=el('figure','story-art');
+  const img=el('img');img.src=src;img.alt=bildtexte[type]?.[state.chapter]||plateLabels[type];img.width=762;img.height=506;
+  if(previousArt && previousArt!==src && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const prev=el('img','plate-fade');prev.src=previousArt;prev.alt='';prev.setAttribute('aria-hidden','true');
+    fig.append(prev);
+    prev.addEventListener('animationend',()=>prev.remove(),{once:true});
+  }
+  previousArt=src;
+  const caption=el('figcaption','story-caption');
+  const zoom=button('','zoom',()=>{const full=img.cloneNode();full.className='full';openPanel(plateLabels[type],[full,el('p','',scene.perspective||'Erzählerische Illustration · '+Besuche[state.chapter].date)]);});
+  zoom.setAttribute('aria-label','Illustration vergrößern');zoom.append(icon('zoom'));
+  caption.append(el('span','',scene.perspective||plateLabels[type]),zoom);
+  fig.prepend(img);fig.append(caption);
+  return fig;
+}
+function renderScene(){
+  const scene=Szenen[state.scene],visit=Besuche[state.chapter];
+  const bar=el('div','visit-bar'), chapter=el('div','visit-mark');
+  chapter.append(icon('book'),el('span','','Besuch '+String(state.chapter+1).padStart(2,'0')+' / 04'));
+  bar.append(chapter,el('span','visit-date',visit.date));
+  const grid=el('section','scene-layout'+(scene.map?' map-layout':'')+(scene.widget?' widget-layout':''));
+  const copy=el('article','scene-copy');
+  const place=el('p','scene-place');place.append(icon('pin'),document.createTextNode(scene.place));
+  const title=el('h1','scene-title',Spiel.value(scene.title,state));title.tabIndex=-1;
+  copy.append(place,title);
+  for(const p of Spiel.value(scene.text,state)) copy.append(el('p','passage',p));
+  if(scene.note) {
+    const n=Spiel.value(scene.note,state),note=el('aside','paper-note');
+    note.append(el('small','',n.label),el('p','',n.text));copy.append(note);
+  }
+  if(scene.map) {
+    grid.append(copy,Familienkarte.render({chapter:state.chapter,step:scene.map,onChoose:go}));
+  } else if(scene.widget) {
+    const backdrop=el('div','scene-companion');backdrop.append(illustration(scene),copy);
+    const task=el('div','task-panel');
+    task.append(el('h2','task-title',scene.widget==='brief'?'Minnas Brief':'An der Werkbank'),Werkbank[scene.widget]({...state,onDone:()=>go(Spiel.choices(state)[0].id)}));
+    grid.append(backdrop,task);
+  } else {
+    const options=el('div','choices');
+    if(scene.end) {
+      options.append(button('Mein Familienalbum ansehen','primary',showAlbum),button('Einen anderen Weg spielen','text-button',askRestart));
+    } else for(const pick of Spiel.choices(state)) {
+      const b=button(pick.label,'choice',()=>go(pick.id));b.append(icon('arrow'));options.append(b);
+    }
+    copy.append(options);grid.append(illustration(scene),copy);
+  }
+  const link=button('Belege zu diesem Besuch','text-button',()=>showSources(state.chapter));
+  link.prepend(icon('archive'));const foot=el('div','scene-foot');foot.append(link);
+  if(!storageAvailable) foot.append(el('span','','Der Browser kann diesen Spielweg nur für die laufende Sitzung halten.'));
+  const nodes=[bar,grid,foot];
+  if(scene.end)nodes.push(timeline(state.chapter));
+  return nodes;
+}
+function render(focus=false){
+  document.body.dataset.view=cover?'cover':'game';
+  document.title=cover?'Der Schlüssel zu Minnas Tür · PyTales':Spiel.value(Szenen[state.scene].title,state)+' · Der Schlüssel zu Minnas Tür';
+  game.replaceChildren(...(cover?coverPage():renderScene()));
+  if(focus){window.scrollTo(0,0);game.querySelector('h1')?.focus({preventScroll:true});}
+}
+document.getElementById('book').prepend(icon('key'));
+document.getElementById('book').addEventListener('click',()=>{cover=true;render(true);});
+document.getElementById('album').prepend(icon('book'));
+document.getElementById('album').addEventListener('click',showAlbum);
+document.getElementById('sources').prepend(icon('archive'));
+document.getElementById('sources').addEventListener('click',()=>showSources());
 panel.querySelector('.close').addEventListener('click',()=>panel.close());
-restore();
 render();

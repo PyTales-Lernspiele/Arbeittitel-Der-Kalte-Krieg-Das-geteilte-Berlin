@@ -1,14 +1,39 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#183e42">
-<title>Der Schlüssel zu Minnas Tür · PyTales</title>
-<link rel="stylesheet" href="styles.css">
-<script src="story.js" defer></script><script src="spiel.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f0e5">
+  <meta name="description" content="Folge einer Berliner Familie von 1948 bis 1963. Erkunde ihren Weg, repariere mit Tante Minna eine Nähmaschine und lies ihre Briefe.">
+  <title>Der Schlüssel zu Minnas Tür · PyTales</title>
+  <link rel="icon" href="schluessel.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="familienkarte.css">
+  <link rel="stylesheet" href="werkbank.css">
+  <script defer src="quellen-karten.js"></script>
+  <script defer src="quellen-grenze.js"></script>
+  <script defer src="quellen.js"></script>
+  <script defer src="story.js"></script>
+  <script defer src="familienkarte.js"></script>
+  <script defer src="werkbank.js"></script>
+  <script defer src="spielmodell.js"></script>
+  <script defer src="spiel.js"></script>
 </head>
-<body style="--accent:#3a535c;--foil:#f3b77f">
-<header><div class="mast"><span class="mark" aria-hidden="true">✣</span> PyTales <span class="division">Geschichtsspiele</span></div><button class="quiet" id="sources">Quellen &amp; Spielwelt</button></header>
-<main id="game"></main>
-<dialog id="panel" aria-labelledby="panelTitle"><button class="quiet close" autofocus>Schließen</button><h2 id="panelTitle"></h2><div id="panelBody"></div></dialog>
-</body></html>
+<body>
+  <a class="skip" href="#game">Zum Spielinhalt</a>
+  <header class="masthead">
+    <div class="mast-inner">
+      <button type="button" class="brand" id="book" aria-label="PyTales · Zum Einband"><span class="brand-name">PyTales</span><span class="brand-genre">Geschichtsspiele</span></button>
+      <nav aria-label="Spielmenü">
+        <button type="button" id="album">Erinnerungen</button>
+        <button type="button" id="sources">Quellen</button>
+      </nav>
+    </div>
+  </header>
+  <main id="game" tabindex="-1"><noscript>Zum Spielen bitte JavaScript im Browser aktivieren.</noscript></main>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <div class="dialog-top"><span class="eyebrow">Familienalbum</span><button type="button" class="close" aria-label="Schließen" autofocus>×</button></div>
+    <h2 id="panelTitle"></h2><div id="panelBody"></div>
+  </dialog>
+</body>
+</html>
