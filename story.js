@@ -692,7 +692,7 @@ const story = {
       "chapter": 15,
       "place": "Berlin",
       "title": "Der Sonntag im August",
-      "art": 2,
+      "art": 12,
       "text": "Acht Jahre lang blieben eure Wege trotz mancher Umwege möglich. Am Morgen des 13. August 1961 ist der gewohnte Besuch plötzlich grundsätzlich versperrt. Der Besuch zum Mittagessen ist verabredet. Am Bahnhof wirst du mit deiner gewöhnlichen Fahrkarte zurückgewiesen.",
       "note": "Die DDR-Führung ließ die Grenze in Berlin abriegeln. Die Mauer entstand in Stufen. Bewegungsmöglichkeiten hingen stark von Wohnort, Status und Zeitpunkt ab.",
       "choices": [
