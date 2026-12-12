@@ -113,6 +113,7 @@
       } else if (stage === 'fixed') {
         hint.textContent = 'Du hältst inne. Der Fuß steht noch oben und auf der Stichplatte liegt kein Stoff. Minna reicht dir den Probelappen.';
       } else if (stage === 'ready') {
+        globalThis.Klaenge?.play('maschine');
         advance('sewn', 'Der erste Stich greift. Minna übernimmt das Rad, du führst den Lappen. Auf der Rückseite sitzt jeder Stich. „' + name + ', die näht wieder!“');
       }
     });
@@ -141,6 +142,104 @@
     return box;
   }
 
+  // Das abgepauste Stück im Brief zeigt nur die Bleistiftlinien von 1948.
+  // Die vollständige Zeichnung lässt sich am Nähtisch und im Album ausprobieren.
+  function schnittzeichnung(memory, fragment) {
+    const pocket = memory === 'tasche';
+    const id = 'schnitt-' + (++serial);
+    const frame = el('div', fragment ? 'werk-fragment' : 'werk-pattern');
+    const jacket = `<g stroke="#484e49" fill="#faf2dc" stroke-linejoin="round" stroke-width="1.5">
+      <path d="M56 21 34 31 12 92l15 6 16-33-4 64h75l-4-64 16 33 15-6-22-61-22-10Z"/>
+      <path d="m56 21 5-6h31l5 6-20 24Z" fill="#dfd5ba"/>
+      <path d="M61 15 77 45 64 36l-9 4 1-19Z M92 15 77 45l12-9 9 4-1-19Z"/>
+      <path d="M34 31q9 8 9 34 M119 31q-9 8-9 34 M77 45v84 M15 85l15 6m93 0 15-6" fill="none"/>
+      <g fill="#4a6257" stroke-width=".7">
+        <circle cx="72" cy="58" r="1.75"/><circle cx="72" cy="78" r="1.75"/><circle cx="72" cy="98" r="1.75"/>
+      </g>
+      <path d="M67 43v84M39 122h75" fill="none" stroke="#95866e" stroke-dasharray="2 2" stroke-width=".8"/>
+    </g>`;
+    const seam = `<g fill="none" stroke="#8a4932" stroke-width="2">
+      <path d="M177 66h143M177 89h143"/>
+      <path d="M171 62l11 8m133-8 11 8m-155 15 11 8m133-8 11 8" stroke-width="1.35"/>
+    </g>`;
+    const opening = `<g fill="none" stroke="#8a4932">
+      <path d="M189 50l116 37" stroke-width="2.6"/>
+      <path d="M186 57l116 37" stroke-dasharray="4 3" stroke-width="1.4"/>
+      <path d="m191 46-4 12m119 25-4 12" stroke-width="2"/>
+    </g>`;
+    if (fragment) {
+      frame.innerHTML = `<svg viewBox="196 27 103 83" aria-hidden="true" focusable="false">
+        ${pocket ? opening : seam}
+      </svg>`;
+      return frame;
+    }
+    const detail = pocket ? `
+      <path d="M84 75l20 7v17q0 3-3 3H87q-3 0-3-3Z" fill="#bdd1bf" stroke="#455d51" stroke-width="1.2"/>
+      <path d="M84 75l20 7" fill="none" stroke="#8a4932" stroke-width="2"/>
+      <path d="M176 18h144v121H176Z" fill="url(#${id})" stroke="#59786e"/>
+      <path d="m189 50 116 37v30q0 15-15 15h-86q-15 0-15-15Z" fill="#40554a"/>
+      <g class="werk-hanky" stroke="#4d6569" stroke-linejoin="round">
+        <path d="m212 45 36-9 21 27 19-9 6 27-48 12-34-12Z" fill="#e1e9e3"/>
+        <path d="m204 51 46-12 21 38-41 19Z" fill="#fffcf0" stroke-width="1.6"/>
+        <path d="m208 55 39-10 18 32M212 59l33-9 15 29" stroke="#65879b" stroke-width="1" fill="none"/>
+      </g>
+      <path d="m189 50 116 37v30q0 15-15 15h-86q-15 0-15-15Z" fill="#adc4b7" stroke="#456256" stroke-width="1.5"/>
+      <path d="M194 61v56q0 10 10 10h86q10 0 10-10V95" fill="none" stroke="#456256" stroke-dasharray="3 3" stroke-width="1.4"/>
+      ${opening}` : `
+      <g class="werk-coat-extension">
+        <path d="M39 129h75l1 11H38Z" stroke="#484e49" fill="#f2e7cc" stroke-width="1.5"/>
+        <path d="M38 135h77" stroke="#95866e" stroke-dasharray="3 2" fill="none"/>
+      </g>
+      <path d="M39 118h75v11H39Z" fill="#b9cbb9" stroke="#8a4932" stroke-width="1.6"/>
+      <path d="M177 18h143v71H177Z" fill="url(#${id})" stroke="#59786e"/>
+      <g class="werk-extra">
+        <path d="M177 89h143v46H177Z" fill="url(#${id})" stroke="#59786e"/>
+        <path d="M177 112h143" stroke="#59786e" stroke-dasharray="4 3"/>
+        <path d="M184 129h129" stroke="#8a4932" stroke-dasharray="3 3"/>
+      </g>
+      <path d="M177 66h143v23H177Z" fill="#90aa9b" class="werk-hem"/>
+      <path d="M184 72h129" stroke="#456256" stroke-dasharray="3 3"/>
+      ${seam}`;
+    const leader = pocket ? 'M108 74 172 20m-64 84 64 36' : 'M116 116 174 18m-58 112 58 7';
+    frame.innerHTML = `<svg viewBox="0 0 352 156" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse">
+          <rect width="12" height="12" fill="#dce4d3"/>
+          <path d="M0 4h12M4 0v12" fill="none" stroke="#a9beb0" stroke-width="3" opacity=".66"/>
+        </pattern>
+      </defs>
+      <path d="${leader}" class="werk-leader"/>
+      ${jacket}
+      ${detail}
+    </svg>`;
+    return frame;
+  }
+
+  function muster(memory) {
+    const pocket = memory === 'tasche';
+    const card = el('figure', 'werk-box werk-muster');
+    const drawing = schnittzeichnung(memory, false);
+    const caption = el('figcaption', 'werk-muster-result');
+    caption.setAttribute('aria-live', 'polite');
+    const toggle = action('', () => {
+      globalThis.Klaenge?.play('papier');
+      const open = card.classList.toggle('werk-open');
+      update(open);
+    });
+    function update(open) {
+      if (pocket) {
+        toggle.textContent = open ? 'Tuch einstecken' : 'Tuch herausziehen';
+        caption.textContent = open ? 'Ruth kann das Tuch mit links greifen.' : 'Das Tuch schaut aus der schrägen Tasche.';
+      } else {
+        toggle.textContent = open ? 'Saum zurückfalten' : 'Saum aufklappen';
+        caption.textContent = open ? 'Die Jacke ist eine Handbreit länger.' : 'Die beiden Falten liegen übereinander.';
+      }
+    }
+    update(false);
+    card.append(drawing, toggle, caption);
+    return card;
+  }
+
   const memories = {
     saum: {
       recollection: 'Du hast den unteren Rand des Papiers ein zweites Mal gefaltet. Minna hat an der Falte entlanggestrichen. Wenn ein Kind wuchs, konnte man den Saum wieder auslassen.',
@@ -156,15 +255,23 @@
     }
   };
 
-  function brief({name, memory, route, onDone}) {
+  function briefblatt({name, memory}) {
     const note = memories[memory];
-    const box = region('Minnas Anspielung im Brief verstehen');
     const sheet = el('div', 'werk-letter');
     sheet.append(el('p', 'werk-letter-date', 'Friedrichshain · September 1961'),
       el('p', 'werk-letter-greeting', 'Liebe ' + name + ','),
       el('p', '', note.line + ' Weißt du noch, weshalb wir das so gemacht haben? Ich würde es gern jemandem erklären.'),
+      schnittzeichnung(memory, true),
       el('p', 'werk-signature', 'Deine Minna'));
+    return sheet;
+  }
+
+  function brief({name, memory, route, onDone}) {
+    const note = memories[memory];
+    const box = region('Minnas Anspielung im Brief verstehen');
+    const sheet = briefblatt({name, memory});
     const fold = el('details', 'werk-fold');
+    fold.hidden = true;
     fold.append(el('summary', '', 'An unseren Schnitt in Minnas Küche denken'), el('p', '', note.recollection));
     const prompt = el('p', 'werk-guide', 'Du legst ein Blatt neben ihren Brief. Woran willst du Minna in deiner Antwort erinnern?');
     const controls = el('div', 'werk-controls');
@@ -175,9 +282,12 @@
     function write(choice) {
       if (choice !== memory) {
         feedback.textContent = note.wrong;
+        fold.hidden = false;
+        fold.scrollIntoView({block:'nearest'});
         return;
       }
       feedback.textContent = 'Jetzt weißt du, was Minna meinte.';
+      fold.hidden = true;
       const promise = route === 'menschen'
         ? 'Lotte sitzt neben mir. Sie schreibt euch gleich selbst ein paar Zeilen.'
         : 'Ich zeichne die Änderung auf meine Kopie. Dann können wir an beiden Tischen denselben Schnitt weiterführen.';
@@ -188,15 +298,15 @@
       prompt.hidden = true;
       answer.hidden = false;
       done.hidden = false;
-      done.focus({preventScroll:true});
+      done.focus();
     }
-    controls.append(action('An das zu kurz gewordene Kleid', () => write('saum')),
+    controls.append(action('An die zu kurz gewordene Jacke', () => write('saum')),
       action('An Ruths Griff zum Taschentuch', () => write('tasche')));
     answer.hidden = true;
     done.hidden = true;
-    box.append(sheet, fold, prompt, controls, feedback, answer, done);
+    box.append(sheet, prompt, controls, feedback, fold, answer, done);
     return box;
   }
 
-  globalThis.Werkbank = Object.freeze({reparatur, brief});
+  globalThis.Werkbank = Object.freeze({reparatur, brief, briefblatt, muster});
 })();

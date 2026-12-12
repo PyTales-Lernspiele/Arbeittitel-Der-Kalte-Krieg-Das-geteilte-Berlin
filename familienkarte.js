@@ -5,14 +5,14 @@
 
   const dates = ['12. Juni 1948', '15. Juni 1957', '16. September 1961', '25. Dezember 1963'];
   const places = [
-    {id: 'home', title: 'Hermannplatz', district: 'Neukölln', mark: '1', x: 139, y: 272},
-    {id: 'kiosk', title: 'Kiosk am Schlesischen Tor', district: 'Kreuzberg', mark: '2', x: 323, y: 163},
-    {id: 'bridge', title: 'Oberbaumbrücke', district: 'An der Spree', mark: '3', x: 421, y: 129},
-    {id: 'kitchen', title: 'Minnas Küche', district: 'Friedrichshain', mark: '4', x: 500, y: 53},
+    {id: 'home', title: 'Hermannplatz', district: 'Neukölln', mark: '1', label: 'Hermannplatz', x: 125, y: 288},
+    {id: 'kiosk', title: 'Kiosk am Schlesischen Tor', district: 'Kreuzberg', mark: '2', label: 'Kiosk', x: 300, y: 189},
+    {id: 'bridge', title: 'Oberbaumbrücke', district: 'An der Spree', mark: '3', label: 'Oberbaumbrücke', x: 432, y: 132},
+    {id: 'kitchen', title: 'Minnas Küche', district: 'Friedrichshain', mark: '4', label: 'Minnas Küche', x: 544, y: 57},
   ];
 
   // Der konkrete Dezemberübergang ist nicht im geographischen Plan verortet.
-  const permit = {id: 'permit', title: 'Übergang auf deinem Passierschein'};
+  const permit = {id: 'permit', label: 'Passierschein', title: 'Übergang auf deinem Passierschein'};
 
   function destinations(chapter, step) {
     if (!Number.isInteger(chapter) || chapter < 0 || chapter >= dates.length) return [];
@@ -30,7 +30,7 @@
     'Seit den Grenzsperren vom 13. August 1961 kannst du den früheren Familienweg nicht mehr frei gehen. Heute bestimmt der Eintrag auf deinem Passierschein, wo du die Grenze überqueren darfst.',
   ];
   const legend = ['Fußweg über die Sektorengrenze', 'Fußweg über die Sektorengrenze',
-    'Früherer Weg · für dich gesperrt', 'Früherer Fußweg · seit 1961 unterbrochen'];
+    'Seit August 1961 für dich gesperrt', 'Seit August 1961 kein freier Fußweg'];
 
   const actions = {
     kiosk: 'Zum Kiosk gehen',
@@ -47,92 +47,114 @@
     return node;
   }
 
-  // Die Skizze verdichtet den Weg zu vier Haltepunkten. Nur der Familienweg
-  // wird als begehbare Verbindung gezeichnet. Der Fluss läuft NW–SO.
-  function drawPlan(canvas, chapter) {
+  // Gleiche Grundzeichnung für alle Spieltage. Die beiden Ufer verlaufen
+  // von Nordwesten nach Südosten. Der Dezemberübergang hat hier keine Lage.
+  function drawPlan(canvas, chapter, step) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.fillStyle = '#ede7d2';
-    ctx.fillRect(0, 0, 660, 315);
+    ctx.fillRect(0, 0, 660, 350);
 
-    function path(d, fill, stroke, width = 1, dash = []) {
+    function path(d, stroke, width = 1, fill = null, dash = []) {
       const line = new Path2D(d);
-      if (fill) { ctx.fillStyle = fill; ctx.fill(line); }
-      if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = width;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.setLineDash(dash);
-        ctx.stroke(line);
-        ctx.setLineDash([]);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill(line);
       }
+      if (!stroke) return;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.setLineDash(dash);
+      ctx.stroke(line);
+      ctx.setLineDash([]);
     }
 
-    // Leichtes Kartenraster und zurückhaltende Flächenschraffur.
-    ctx.save();
-    ctx.strokeStyle = 'rgba(107,100,77,.12)';
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    for (let x = 15; x < 660; x += 42) { ctx.moveTo(x, 0); ctx.lineTo(x, 315); }
-    for (let y = 16; y < 315; y += 42) { ctx.moveTo(0, y); ctx.lineTo(660, y); }
-    ctx.stroke();
-    ctx.restore();
-
+    // Gezeichnete Baublöcke mit Innenhöfen und schmalen Seitenstraßen.
+    // Sie geben der Wegskizze Struktur, ohne einzelne Häuser zu kartieren.
     const blocks = [
-      '23,94 72,82 89,121 34,132', '106,77 145,65 160,113 123,124',
-      '173,69 218,72 218,116 174,117', '234,64 269,61 280,115 241,119',
-      '30,185 67,179 77,213 36,223', '55,235 87,222 100,252 67,266',
-      '156,181 191,171 202,212 169,226', '214,174 260,168 264,200 223,210',
-      '198,237 249,222 264,258 218,276', '280,189 312,184 322,215 288,224',
-      '357,215 397,204 416,231 375,246', '391,263 429,242 452,272 413,294',
-      '509,79 535,58 557,79 534,101', '557,42 585,23 608,54 582,70',
-      '578,97 616,69 638,95 598,124', '525,133 553,111 577,142 545,157',
-      '603,150 632,128 652,154 622,176',
+      'M-12 0 L58 -8 L73 58 L-8 71 Z M11 22 L41 18 L46 41 L15 46 Z',
+      'M-4 86 L75 72 L86 118 L5 138 Z M15 99 L60 89 L63 108 L18 118 Z',
+      'M68 -6 L119 -15 L139 43 L84 55 Z M90 8 L110 3 L119 30 L97 36 Z',
+      'M138 -10 L220 -10 L229 25 L153 42 Z M161 1 L199 -4 L204 15 L169 21 Z',
+      'M88 69 L144 57 L160 110 L102 117 Z M106 79 L135 72 L142 96 L113 101 Z',
+      'M162 54 L235 39 L248 94 L180 108 Z M181 65 L223 57 L229 82 L191 89 Z',
+      'M259 -8 L316 -8 L330 57 L270 70 Z M278 8 L306 2 L313 43 L285 49 Z',
+      'M271 85 L335 71 L362 117 L296 133 Z M298 94 L329 87 L339 104 L309 110 Z',
+      'M3 154 L88 135 L101 160 L16 184 Z M122 131 L178 120 L184 149 L139 155 Z',
+      'M193 117 L251 107 L272 143 L198 148 Z M211 128 L242 121 L246 132 L214 136 Z',
+      'M-6 202 L62 188 L81 231 L8 254 Z M13 211 L51 205 L58 224 L21 232 Z',
+      'M-7 269 L87 245 L99 280 L15 311 Z M53 312 L104 295 L122 358 L57 356 Z',
+      'M115 188 L201 173 L211 218 L132 239 Z M145 201 L187 191 L192 207 L150 220 Z',
+      'M225 175 L268 179 L279 228 L234 217 Z M261 198 L242 195 L243 206 L262 209 Z',
+      'M140 255 L215 235 L224 275 L157 303 Z M164 262 L201 250 L205 268 L171 281 Z',
+      'M170 316 L236 297 L256 356 L188 365 Z M181 327 L223 313 L231 349 L194 359 Z',
+      'M236 234 L283 245 L308 296 L245 270 Z M264 278 L313 309 L322 354 L294 361 Z',
+      'M311 225 L368 242 L353 288 L331 280 Z M386 252 L447 275 L418 324 L361 302 Z',
+      'M416 216 L465 229 L447 260 L392 238 Z M474 261 L554 292 L524 337 L441 318 Z',
+      'M574 304 L634 318 L626 361 L552 359 Z M586 325 L618 334 L613 350 L578 347 Z',
+      'M368 -14 L450 -11 L466 21 L407 58 Z M400 1 L440 -1 L443 16 L411 37 Z',
+      'M412 69 L478 27 L495 60 L442 106 Z M434 75 L468 52 L476 61 L446 85 Z',
+      'M477 -9 L541 -8 L513 43 Z M566 -18 L633 -9 L596 34 L554 22 Z',
+      'M564 37 L639 55 L627 94 L546 72 Z M570 52 L621 65 L617 79 L566 63 Z',
+      'M531 88 L597 110 L582 158 L497 123 Z M538 107 L577 120 L573 136 L522 119 Z',
+      'M484 135 L557 167 L536 207 L454 163 Z M485 155 L537 176 L530 188 L477 161 Z',
+      'M615 114 L666 101 L667 183 L595 162 Z M628 127 L652 126 L654 165 L618 153 Z',
+      'M577 173 L666 206 L665 237 L552 212 Z M587 190 L644 213 L641 220 L578 204 Z'
     ];
+    ctx.fillStyle = '#dcd4b9';
+    ctx.strokeStyle = '#cec4a6';
+    ctx.lineWidth = .85;
     for (const shape of blocks) {
-      path('M' + shape.split(' ').join(' L') + ' Z', 'rgba(140,126,93,.12)', 'rgba(129,116,82,.23)');
+      const block = new Path2D(shape);
+      ctx.fill(block, 'evenodd');
+      ctx.stroke(block);
+    }
+    for (let x = 14; x < 660; x += 56) path('M' + x + ' 0v350', '#9c916434', .75);
+    for (let y = 16; y < 350; y += 56) path('M0 ' + y + 'h660', '#9c916434', .75);
+
+    const northBank = 'M332 -10 C354 52 398 86 447 117 S557 228 670 253';
+    const southBank = 'M303 -10 C324 61 378 114 417 150 S536 260 670 285';
+    path(northBank + ' L670 285 C536 260 456 186 417 150 S324 61 303 -10 Z', '#759d96', 1.4, '#a3c4bd');
+    path(southBank, '#78674e', 2, null, [4, 5]);
+    path('M317 2 Q335 48 386 92 M479 175 Q519 218 563 234 M609 251 L649 265', '#e9e9cf', 1.5);
+    // Zwei kurze Striche markieren die Brückenenden.
+    path('M396 154 L449 104 L464 121 L411 167 Z', '#927f5c', 1.6, '#eee3c5');
+    path('M397 149 L417 171 M445 99 L469 124', '#927f5c', 3);
+
+    const approach = 'M125 288 L100 226 L82 178 Q80 169 91 167 L191 155 L260 162 L300 189';
+    const westBank = 'M300 189 L357 197 L391 172';
+    const across = 'M391 172 L432 132 L483 91 L544 57';
+    const closed = chapter >= 2;
+    const westActive = step === 'west';
+    const eastActive = step === 'bridge' && !closed;
+    function route(line, active, interrupted = false) {
+      path(line, '#fbf6df', active ? 10 : 8);
+      path(line, interrupted ? '#984727' : '#305e51', active ? 6 : 3.5, null, interrupted ? [7, 7] : []);
+    }
+    route(approach, westActive);
+    route(westBank, eastActive);
+    route(across, eastActive, closed);
+    if (closed) {
+      path('M381 160 L402 183 M387 154 L408 177', '#fbf6df', 8);
+      path('M381 160 L402 183 M387 154 L408 177', '#9b442e', 4);
+    }
+    if (westActive || eastActive) {
+      const arrow = westActive ? 'M174 146 L190 155 L176 166' : 'M473 90 L489 86 L480 102';
+      path(arrow, '#fbf6df', 9);
+      path(arrow, '#305e51', 5);
     }
 
-    const northBank = 'M348 -10 C360 36 391 82 436 115 S540 192 578 208 S635 234 672 234';
-    const southBank = 'M317 -10 C330 41 369 96 410 142 S515 219 563 236 S630 258 672 263';
-    path(northBank + ' L672 263 C630 258 606 250 563 236 S451 188 410 142 S330 41 317 -10 Z',
-      '#aecac1', '#788f81', 1);
-    path(southBank, null, '#8a806b', 1.5, [3, 5]);
-    path('M329 0 Q350 58 391 99 M473 172 Q518 205 560 220 M590 228 L630 243', null, '#d9e3cf', 1.2);
-
-    const westWay = 'M139 272 L114 224 L94 166 Q93 156 104 154 L193 147 L267 153 L323 163 L357 170 L404 141';
-    const eastWay = 'M404 141 L441 117 L470 92 L500 53';
-    path(westWay, null, '#faf4dc', 7);
-    path(westWay, null, '#38665d', 3.8);
-    path(eastWay, null, '#faf4dc', 7);
-    const split = chapter >= 2;
-    path(eastWay, null, split ? '#866d63' : '#38665d', 3.8, split ? [4, 6] : []);
-    if (split) {
-      path('M400 134 L409 148 M396 138 L405 152', null, '#883e34', 3);
-    }
-
-    function label(value, x, y, font, color, angle = 0) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.font = font;
-      ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      ctx.fillText(value, 0, 0);
-      ctx.restore();
-    }
-    label('KREUZBERG', 173, 100, 'bold 15px Georgia, serif', '#5f675a');
-    label('FRIEDRICHSHAIN', 546, 27, 'bold 14px Georgia, serif', '#5f675a');
-    label('NEUKÖLLN', 247, 295, 'bold 14px Georgia, serif', '#5f675a');
-    label('Hermannplatz', 112, 304, 'bold 14px Georgia, serif', '#374c41');
-    label('Schlesisches Tor', 310, 199, 'bold 14px Georgia, serif', '#374c41');
-    label('Oberbaumbrücke', 366, 100, 'bold 14px Georgia, serif', '#374c41');
-    label('Minnas Küche', 555, 77, 'bold 14px Georgia, serif', '#374c41');
-    label('Spree', 502, 185, 'italic 16px Georgia, serif', '#355e5a', 0.58);
-    label('N', 31, 25, 'bold 13px Georgia, serif', '#41564c');
-    path('M31 31 L25 51 L31 47 L37 51 Z', '#4b5e52');
+    // Nordpfeil mit kleiner Windrose im Kartenrand.
+    ctx.fillStyle = '#405950';
+    ctx.font = 'bold 18px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', 38, 29);
+    path('M38 31 L29 62 L38 57 L47 62 Z', '#405950', 1.5, '#fff8e4');
+    path('M38 31 L29 62 L38 57 Z', null, 0, '#405950');
+    path('M38 57 L38 70 M23 53 L53 53', '#405950', .8);
   }
 
   function describe(place, chapter, step) {
@@ -167,24 +189,53 @@
     return descriptions[place];
   }
 
+  // Am gleichen Ort vor und nach der Abriegelung darf man nachsehen,
+  // Zeitvergleiche dürfen die Reiseentscheidung aber nie freischalten.
+  function compare(chapter, earlier, place) {
+    if (chapter === 1) return 'Wie 1948 kannst du auch 1957 zu Fuß über die Brücke gehen.';
+    if (earlier === 2) return 'Im September 1961 blieb dir der Brief. Weihnachten 1963 kannst du mit deinem genehmigten Passierschein reisen.';
+    if (place === 'kiosk') return 'Damals fuhr die Hochbahn weiter über die Spree. An deinem Spieltag ist am Schlesischen Tor Endstation.';
+    if (chapter === 2) return 'Damals konntest du zu Fuß hinüber. Seit den Grenzsperren im August 1961 endet dein Weg am Westufer.';
+    return 'Damals konntest du frei hinüber. Weihnachten 1963 gilt nur der Übergang auf deinem Passierschein.';
+  }
+
+  function itinerary(chapter, step) {
+    if (step === 'west') return {current: 'home', next: 'kiosk', goal: 'Zum Kiosk'};
+    if (step === 'return') return {current: 'kitchen', next: 'permit', goal: 'Nach Hause'};
+    if (chapter === 3) return {current: 'kiosk', next: 'permit', goal: 'Zur Familie'};
+    if (chapter === 2) return {current: 'kiosk', next: 'bridge', goal: 'Am Westufer'};
+    return {current: 'kiosk', next: 'bridge', goal: 'Zu Minna'};
+  }
+
+  // Die Bedienpräferenz gilt auch für das nächste Kartenblatt.
+  const preference = 'pytales:minnas-tuer:kartenansicht';
+  let preferList = false;
+  try {
+    preferList = localStorage.getItem(preference) === 'liste';
+  } catch { /* Bei gesperrtem Speicher genügt die laufende Sitzung. */ }
+
   function render({chapter, step, onChoose, date}) {
     const allowed = destinations(chapter, step);
     if (!allowed.length) throw new RangeError('Unbekannter Tag oder Abschnitt des Familienwegs.');
+    const {current, next, goal} = itinerary(chapter, step);
+    const station = id => id === 'permit' ? permit : places.find(place => place.id === id);
     let shownChapter = chapter;
-    let selected = step === 'west' ? 'kiosk' : chapter === 3 ? 'permit' : 'bridge';
+    let selected = next;
+    let liveSelection = next;
     const map = element('section', 'map-module');
     map.setAttribute('aria-label', 'Interaktiver Familienweg');
     map.dataset.period = chapter;
     const bar = element('div', 'map-head');
     const caption = element('div', 'map-heading');
-    caption.append(element('h3', 'map-title', 'Der Familienweg'));
-    const dateLine = element('p', 'map-date', date || dates[chapter]);
-    caption.append(dateLine);
+    const heading = element('h3', 'map-title', goal);
+    const position = element('p', 'map-location', 'Standort · ' + station(current).label);
+    caption.append(position, heading);
     const switcher = element('div', 'map-switch');
     switcher.setAttribute('role', 'group');
     switcher.setAttribute('aria-label', 'Ansicht wählen');
     bar.append(caption, switcher);
     map.append(bar);
+
     let timeSelect;
     if (chapter > 0) {
       const field = element('label', 'map-dates', 'Kartenstand');
@@ -202,56 +253,81 @@
     const plan = element('div', 'map-plan');
     const canvas = element('canvas', 'map-canvas');
     canvas.width = 1320;
-    canvas.height = 630;
+    canvas.height = 700;
     canvas.setAttribute('aria-hidden', 'true');
-    drawPlan(canvas, chapter);
+    drawPlan(canvas, chapter, step);
     plan.append(canvas);
+    for (const [location, label] of [['west','Kreuzberg'], ['east','Friedrichshain'], ['south','Neukölln'], ['water','Spree']]) {
+      plan.append(element('span', 'map-label map-' + location, label));
+    }
+
     const list = element('div', 'map-list');
-    list.hidden = true;
     const controls = [];
     const permitButton = element('button', 'map-permit');
     permitButton.type = 'button';
     permitButton.dataset.place = permit.id;
     permitButton.setAttribute('aria-label', permit.title + ' erkunden');
     permitButton.append(element('strong', '', permit.title),
-      element('span', '', 'Zwischen West-Berlin und Friedrichshain · außerhalb der Wegskizze'));
+      element('span', '', 'Außerhalb der Wegskizze'));
     permitButton.hidden = chapter !== 3;
     permitButton.addEventListener('click', () => show(permit));
     controls.push(permitButton);
+
     const detail = element('div', 'map-detail');
     const explanation = element('div', 'map-explanation');
     explanation.setAttribute('aria-live', 'polite');
     explanation.setAttribute('aria-atomic', 'true');
     const actionRow = element('div', 'map-actions');
-    detail.append(explanation, actionRow);
+    const guidance = element('button', 'map-guidance', {
+      kiosk: 'Weiter beim Kiosk', bridge: 'Weiter an der Oberbaumbrücke', permit: 'Weiter mit dem Passierschein'
+    }[next]);
+    guidance.type = 'button';
+    guidance.addEventListener('click', () => {
+      show(station(next));
+      actionRow.querySelector('button').focus();
+    });
+    detail.append(explanation, guidance, actionRow);
     const key = element('div', 'map-key');
     const keyLabel = element('span', '', legend[chapter]);
     key.append(element('span', 'map-sample'), keyLabel,
       element('span', 'map-scale', 'Wegskizze · unmaßstäblich'));
 
     function changePeriod(period) {
+      const historical = period !== chapter;
       shownChapter = period;
       timeSelect.value = String(period);
       map.dataset.period = period;
-      drawPlan(canvas, period);
+      map.classList.toggle('map-compare', historical);
+      drawPlan(canvas, period, historical ? 'memory' : step);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        canvas.animate?.([{opacity: .6}, {opacity: 1}], {duration: 230, easing: 'ease-out'});
+      }
       keyLabel.textContent = legend[period];
-      dateLine.textContent = period === chapter ? (date || dates[chapter]) : 'Rückblick · ' + dates[period];
+      heading.textContent = historical ? 'Rückblick' : goal;
+      position.textContent = historical ? 'Spieltag · ' + (date || dates[chapter]) : 'Standort · ' + station(current).label;
       permitButton.hidden = period !== 3;
-      if (period < 3 && selected === 'permit') selected = 'bridge';
-      if (period === 3 && selected === 'bridge' && step !== 'west') selected = 'permit';
-      show(selected === 'permit' ? permit : places.find(place => place.id === selected));
+      if (historical && selected === 'permit') selected = 'bridge';
+      show(station(historical ? selected : liveSelection));
     }
     timeSelect?.addEventListener('change', () => changePeriod(Number(timeSelect.value)));
 
     function show(place) {
+      const historical = shownChapter !== chapter;
       selected = place.id;
+      if (!historical) liveSelection = selected;
       for (const control of controls) {
         control.setAttribute('aria-pressed', String(control.dataset.place === selected));
+        control.setAttribute('aria-current', !historical && control.dataset.place === current ? 'location' : 'false');
       }
-      explanation.replaceChildren(element('h4', 'map-place-title', place.title),
-        element('p', 'map-description', describe(selected, shownChapter, shownChapter === chapter ? step : 'memory')));
+      const title = place === permit
+        ? (step === 'return' ? 'Noch am selben Abend' : 'Ein Besuch zu Weihnachten')
+        : place.title;
+      explanation.replaceChildren(element('h4', 'map-place-title', title),
+        element('p', 'map-description', describe(selected, shownChapter, historical ? 'memory' : step)));
       actionRow.replaceChildren();
-      if (shownChapter !== chapter) {
+      guidance.hidden = true;
+      if (historical) {
+        explanation.append(element('p', 'map-difference', compare(chapter, shownChapter, selected)));
         const back = element('button', 'map-secondary', 'Zum Spieltag zurück');
         back.type = 'button';
         back.addEventListener('click', () => {
@@ -261,6 +337,7 @@
         actionRow.append(back);
         return;
       }
+
       for (const action of allowed) {
         const relevant = {
           kiosk: ['kiosk'], home: ['permit'],
@@ -274,13 +351,14 @@
         button.addEventListener('click', () => onChoose(action));
         actionRow.append(button);
       }
+      guidance.hidden = Boolean(actionRow.querySelector('.map-primary'));
     }
 
     for (const place of places) {
       const marker = element('button', 'map-pin');
       marker.style.left = (place.x / 660 * 100) + '%';
-      marker.style.top = (place.y / 315 * 100) + '%';
-      marker.append(element('span', 'map-number', place.mark));
+      marker.style.top = (place.y / 350 * 100) + '%';
+      marker.append(element('span', 'map-number', place.mark), element('span', 'map-pin-name', place.label));
       const row = element('button', 'map-row');
       row.append(element('span', 'map-number', place.mark), element('span', 'map-place-name', place.title),
         element('small', 'map-district', place.district));
@@ -295,19 +373,29 @@
       plan.append(marker);
       list.append(row);
     }
+    function setView(asList) {
+      plan.hidden = asList;
+      list.hidden = !asList;
+      for (const tab of switcher.children) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.view === (asList ? 'liste' : 'karte')));
+      }
+    }
     for (const [label, asList] of [['Karte', false], ['Liste', true]]) {
       const tab = element('button', 'map-toggle', label);
       tab.type = 'button';
-      tab.setAttribute('aria-pressed', String(!asList));
+      tab.dataset.view = asList ? 'liste' : 'karte';
       tab.addEventListener('click', () => {
-        plan.hidden = asList;
-        list.hidden = !asList;
-        for (const child of switcher.children) child.setAttribute('aria-pressed', String(child === tab));
+        preferList = asList;
+        setView(preferList);
+        try {
+          localStorage.setItem(preference, tab.dataset.view);
+        } catch { /* Die Ansicht gilt bis zum Schließen der Seite. */ }
       });
       switcher.append(tab);
     }
     map.append(plan, list, key, permitButton, detail);
-    show(selected === 'permit' ? permit : places.find(place => place.id === selected));
+    setView(preferList);
+    show(station(next));
     return map;
   }
 

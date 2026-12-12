@@ -4,6 +4,16 @@
 
 Eine Nadel für Tante Minna führt eine Siebzehnjährige im Juni 1948 von Neukölln nach Friedrichshain. In vier Kapiteln kehrt sie an dieselben Orte zurück. Ihr Name, das gemeinsam gewählte Schnittzeichen und ihre Versprechen bleiben Teil der Geschichte. Der Spielstand liegt im Browser auf dem jeweiligen Gerät.
 
+## Unterwegs mit Minna
+
+Auf dem ersten Weg lernst du Lotte und Ruth kennen. Im Treppenhaus verrät dich eine knarrende Stufe. Bei Minna setzt du die neue Nadel ein und entwirfst mit ihr eine Jacke. Schau dir eure erste Zeichnung genau an. Der Ausschnitt in Minnas Brief von 1961 wird dir bekannt vorkommen.
+
+Bleibst du am Kiosk, um Lotte abzulösen, oder entwickelst du mit Minna Schnittblätter für die Nachbarschaft? Auch die Antwort auf ihren Brief verändert den letzten Spieltag. Die Verabredung für die Samstage taucht in Minnas Weihnachtskarte und im Schlussbild wieder auf.
+
+Im Menü **Erinnerungen** kannst du die Küche und den Kiosk über die Jahre vergleichen, das Schnittblatt ausprobieren und Minnas Post nachlesen. Mit **Wahl ändern** kehrst du nach einer Bestätigung zu einer Entscheidung zurück. Dabei bleiben alle Einträge vor dieser Wahl erhalten. Spielstände der bisherigen Fassung mit vier Besuchen lassen sich fortsetzen.
+
+Die Lupe unter einer Szene öffnet das ganze Bild. Nach **Details ansehen** kannst du den Ausschnitt mit den Pfeiltasten oder durch Wischen verschieben. Über das Lautsprechersymbol kannst du die Geräusche von Papier, Stift, Treppe, Schlüssel und Nähmaschine einschalten. Alle Aufgaben sind auch ohne Ton lösbar.
+
 ## Die vier Spieltage
 
 | Datum | Was auf dem Familienweg möglich ist |
@@ -25,6 +35,6 @@ Die historischen Belegstellen mit Blatt, Ausgabe, Seite oder Dokumentnummer sind
 
 Die Website braucht keinen Build. Im Repository startet `python3 -m http.server 3000` einen lokalen Webserver. Danach lässt sich das Spiel unter `http://localhost:3000` öffnen. Die veröffentlichte Fassung liegt im Stammverzeichnis von `gh-pages`.
 
-Mit `node tests/wege.mjs` werden alle 32 vollständigen Entscheidungsverläufe durchlaufen. Der Test prüft die erlaubten Wege pro Spieltag, Wiederaufnahme, Quellenverweise und alle vier Schlüsse. Er verlangt für jeden Besuch im Dezember den Rückweg und schließt im September den Eintritt in Minnas Wohnung aus. Historische Vergleichsansichten der Karte dienen nur zum Nachsehen. Mit Karte und Ortsliste lassen sich dieselben Aufgaben per Tastatur lösen.
+Mit `node tests/wege.mjs` werden 575 Spielzustände auf allen 96 vollständigen Wegen geprüft. Der Test kontrolliert die erlaubten Wege pro Spieltag, das Fortsetzen älterer Spielstände, die Zuordnung der Quellen und alle vier Schlüsse. Er verlangt für jeden der 64 Besuche im Dezember den Rückweg und schließt im September den Eintritt in Minnas Wohnung aus. Die übrigen 32 Wege enden mit einem Weihnachtsbrief. Historische Vergleichsansichten der Karte dienen nur zum Nachsehen. Mit Karte und Ortsliste lassen sich dieselben Aufgaben per Tastatur lösen.
 
-Der Browsertest benötigt Python mit Playwright und Chromium. Bei laufendem lokalem Server spielt `python3 tests/browser.py http://localhost:3000` alle 32 Verläufe über die sichtbaren Bedienelemente. Er wechselt zwischen Karte und Liste, prüft Fehlversuche an Nadel und Brief sowie Spielstand, Fokus und Darstellung bei Breiten von 320 bis 1280 Pixeln.
+Der Browsertest benötigt Python mit Playwright und Chromium. Bei laufendem lokalem Server spielt `python3 tests/browser.py http://localhost:3000` alle 96 Verläufe über die sichtbaren Bedienelemente. Er wechselt zwischen Karte und Liste und prüft das Treppenhaus, Fehlversuche an Nadel und Brief sowie die Rückkehr zu früheren Entscheidungen. Außerdem kontrolliert er Bildausschnitte und Tastaturfokus bei Breiten von 320 bis 1280 Pixeln.

@@ -16,7 +16,8 @@ const icons = {
   archive:'<path d="m4 8 8-4 8 4M4 9h16M5 19h14M3 21h18M7 11v6m5-6v6m5-6v6"/>',
   pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
   arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
-  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  laut:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/>',
+  leise:'<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>',
   zoom:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/>'
 };
 function icon(key) {
@@ -40,15 +41,24 @@ function button(label,cls,act) {
 }
 function persist() {
   try {
-    localStorage.setItem(saveKey,JSON.stringify({edition:3,name:state.name,picks:state.events.map(e=>e.id)}));
+    localStorage.setItem(saveKey,JSON.stringify({edition:4,name:state.name,picks:state.events.map(e=>e.id)}));
   } catch {storageAvailable=false;}
 }
 try {
   state=Spiel.recover(JSON.parse(localStorage.getItem(saveKey)));
   earlierAlbum=Boolean(localStorage.getItem('pytales:Der Schlüssel zu Minnas Tür'));
 } catch {storageAvailable=false;}
-function go(id) {state=Spiel.advance(state,id);persist();render(true);}
+function go(id) {
+  const next=Spiel.advance(state,id);
+  if (id==='aufschliessen' || next.scene==='kueche57') Klaenge.play('schluessel');
+  if (['saum','tasche','gelesen','pfeil','lied','rezept'].includes(id)) Klaenge.play('stift');
+  if (['los','letter','umschlag','post','samstag','blatt'].includes(id)) Klaenge.play('papier');
+  state=next;
+  persist();
+  render(true);
+}
 function openPanel(title,nodes) {
+  panel.classList.toggle('image-panel',nodes.some(node=>node.classList.contains('image-viewer')));
   albumTitle.textContent=title;
   panelBody.replaceChildren(...nodes);
   if (!panel.open) panel.showModal();
@@ -85,16 +95,16 @@ function showSources(chapter) {
 }
 const bildtexte = {
   strasse:[
-    'Eine junge Frau trägt ihr Päckchen am grünen Kiosk vorbei.',
-    'Am Kiosk stehen eine Frau und ein Radfahrer im Gespräch.',
-    'Vor demselben Kiosk lesen Nachbarn auf der Kreuzberger Seite.',
-    'Der Baum vor Lottes Kiosk ist kahl. Im Fenster gegenüber brennt Licht.'
+    'Lotte lächelt der jungen Frau am Kiosk zu. Neben der Theke steht die Obstkiste.',
+    'Ruth sitzt bei Lotte am Kiosk. Ihre Tasse steht auf der alten Obstkiste.',
+    'Neben Lottes Kiosk liest die inzwischen erwachsene Nichte einen Brief.',
+    'Lotte schaut aus dem beleuchteten Kiosk. Gegenüber leuchtet ein Weihnachtsbaum.'
   ],
   kueche:[
-    'Neben der Tretmaschine halten Minna und ihre Nichte ein kleines Stück Stoff.',
-    'Am selben Tisch breiten die beiden Frauen einen hellen Bogen Stoff aus.',
-    'Minna sitzt allein am Fenster mit einem Brief. Diese Ansicht gehört zu ihrer Erzählung aus Friedrichshain.',
-    'Zwei Frauen rücken am Nähtisch zusammen. Neben ihnen brennen zwei Kerzen.'
+    'Minna und ihre Nichte betrachten das geöffnete Nadelpäckchen neben der Tretmaschine.',
+    'Auf hellem Stoff liegt ein Papierschnitt. Beide betrachten ihn am Nähtisch.',
+    'Minna sitzt allein am Fenster vor einem aufgefalteten Brief. Sie erzählt aus ihrer Küche in Friedrichshain.',
+    'Minna und ihre Nichte lächeln sich bei zwei brennenden Kerzen an.'
   ]
 };
 function albumBilder() {
@@ -120,19 +130,46 @@ function albumBilder() {
     const opt=options[select.selectedIndex];
     const img=el('img');
     img.src='bilder/'+opt.kind+'-'+Besuche[opt.c].year+'.webp';img.alt=opt.caption;
-    const prev=figure.querySelector('img');
-    if(prev && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      prev.alt='';prev.className='album-fade';
-      prev.addEventListener('animationend',()=>prev.remove(),{once:true});
-      figure.querySelectorAll('.album-fade').forEach(old=>{if(old!==prev) old.remove();});
-    } else if(prev) prev.remove();
-    figure.prepend(img);
+    if(figure.querySelector('img')) img.className='show-plate';
+    figure.replaceChildren(img,caption);
     caption.textContent=opt.caption;
   }
   select.addEventListener('change',choose);
-  figure.append(caption);choose();
+  choose();
   details.append(el('summary','','Straße und Küche wiedersehen'),label,select,figure);
   return details;
+}
+function keepsake(title,content) {
+  const details=el('details','album-bilder');
+  details.append(el('summary','',title),content);
+  details.addEventListener('toggle',()=>{if(details.open) Klaenge.play('papier');});
+  return details;
+}
+function askReplay(index) {
+  const event=state.events[index];
+  const earlier=Spiel.before(state,index);
+  const scene=Szenen[earlier.scene];
+  const resume=button('Hier neu entscheiden','primary',()=>{
+    state=earlier;
+    cover=false;
+    previousArt='';
+    panel.close();
+    persist();
+    render(true);
+  });
+  openPanel('Zu dieser Entscheidung zurück?',[
+    el('p','eyebrow',Besuche[event.chapter].date),
+    el('h3','replay-title',Spiel.value(scene.title,earlier)),
+    el('blockquote','replay-choice',event.record),
+    el('p','','Wenn du hier neu entscheidest, löschst du diese Wahl und alle späteren Einträge. Deine früheren Erinnerungen bleiben im Album.'),
+    el('div','replay-actions')
+  ]);
+  const cancel=button('Zurück zum Album','text-button',()=>{
+    showAlbum();
+    panelBody.querySelector('[data-choice="'+index+'"]')?.focus();
+  });
+  panelBody.lastElementChild.append(resume,cancel);
+  cancel.focus({preventScroll:true});
 }
 function showAlbum() {
   const notes=state?.events.filter(e=>e.record)||[];
@@ -142,12 +179,30 @@ function showAlbum() {
     nodes.push(el('p','personal-line','Aus den Aufzeichnungen von '+state.name));
     const bilder=albumBilder();
     if(bilder) nodes.push(bilder);
+    if(state.memory) nodes.push(keepsake('Unser erstes Schnittblatt · 1948',Werkbank.muster(state.memory)));
+    if(notes.some(e=>e.id==='gelesen')) {
+      nodes.push(keepsake('Minnas Brief · September 1961',Werkbank.briefblatt(state)));
+    }
+    if(state.chapter===3) {
+      const card=minnaskarte(state);
+      nodes.push(keepsake('Minnas Weihnachtskarte · 1963',el('p','album-card',card.text)));
+    }
     for(const [chapter,visit] of Besuche.entries()){
       const items=notes.filter(e=>e.chapter===chapter);
       if(!items.length) continue;
-      nodes.push(el('h3','album-year',String(visit.year)));
+      nodes.push(el('h3','album-year',visit.year+' · '+visit.title));
       const list=el('ul','album-notes');
-      items.forEach(item=>list.append(el('li','',item.record)));
+      for (const item of items) {
+        const row=el('li','',item.record);
+        if(item.decision) {
+          const index=state.events.indexOf(item);
+          const change=button('Wahl ändern','text-button',()=>askReplay(index));
+          change.dataset.choice=index;
+          change.setAttribute('aria-label','Wahl ändern · '+item.record);
+          row.append(change);
+        }
+        list.append(row);
+      }
       nodes.push(list);
     }
   }
@@ -178,6 +233,7 @@ function timeline(current=-1) {
   return footer;
 }
 function begin(name) {
+  Klaenge.play('papier');
   state=Spiel.newGame(name);
   previousArt='';
   cover=false;
@@ -231,26 +287,68 @@ function coverPage() {
 }
 const plateLabels={
   strasse:'Am Kiosk vor der Oberbaumbrücke',kueche:'Am Fenster in Minnas Küche',
+  paeckchen:'Vaters Zettel und die beiden Nadeln im Päckchen',
   umschlag:'Der Schlüssel am blauen Garn',treppe:'Im Treppenhaus bei Minna',brief:'Der Brief auf dem Küchentisch'
 };
+function showPicture(img,label,caption) {
+  const viewer=el('div','image-viewer');
+  viewer.tabIndex=0;
+  viewer.setAttribute('role','region');
+  viewer.setAttribute('aria-label',label);
+  const full=img.cloneNode();
+  full.className='full';
+  viewer.append(full);
+  const size=button('Details ansehen','text-button',()=>{
+    const zoomed=viewer.classList.toggle('magnified');
+    size.textContent=zoomed?'Ganzes Bild ansehen':'Details ansehen';
+    viewer.scrollLeft=(viewer.scrollWidth-viewer.clientWidth)/2;
+    viewer.scrollTop=(viewer.scrollHeight-viewer.clientHeight)/2;
+    if(zoomed) viewer.focus({preventScroll:true});
+  });
+  openPanel(label,[viewer,size,el('p','source-ref',caption)]);
+}
 function illustration(scene) {
   const type=scene.art;
   const dated=['strasse','kueche'].includes(type);
   const src='bilder/'+type+(dated?'-'+Besuche[state.chapter].year:'')+'.webp';
   const fig=el('figure','story-art');
   const img=el('img');img.src=src;img.alt=bildtexte[type]?.[state.chapter]||plateLabels[type];img.width=762;img.height=506;
-  if(previousArt && previousArt!==src && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const prev=el('img','plate-fade');prev.src=previousArt;prev.alt='';prev.setAttribute('aria-hidden','true');
-    fig.append(prev);
-    prev.addEventListener('animationend',()=>prev.remove(),{once:true});
-  }
+  if(previousArt && previousArt!==src) img.className='show-plate';
   previousArt=src;
   const caption=el('figcaption','story-caption');
-  const zoom=button('','zoom',()=>{const full=img.cloneNode();full.className='full';openPanel(plateLabels[type],[full,el('p','',scene.perspective||'Erzählerische Illustration · '+Besuche[state.chapter].date)]);});
+  const zoom=button('','zoom',()=>showPicture(img,plateLabels[type],scene.perspective||'Erzählerische Illustration · '+Besuche[state.chapter].date));
   zoom.setAttribute('aria-label','Illustration vergrößern');zoom.append(icon('zoom'));
   caption.append(el('span','',scene.perspective||plateLabels[type]),zoom);
   fig.prepend(img);fig.append(caption);
   return fig;
+}
+function stairs(scene,figure,copy,choices) {
+  const steps=el('div','steps');
+  steps.setAttribute('role','group');
+  steps.setAttribute('aria-label','Die drei letzten Stufen');
+  const feedback=el('div','step-result');
+  feedback.setAttribute('role','status');
+  feedback.setAttribute('aria-atomic','true');
+  const continueButton=choices.firstElementChild;
+  continueButton.hidden=true;
+  const buttons=scene.steps.map((text,index)=>{
+    const step=button(String(index+1),'step-pin',()=>{
+      const creak=index===2;
+      if(creak) Klaenge.play('stufe');
+      feedback.replaceChildren(el('p','',text));
+      if(creak && scene.greeting) feedback.append(el('p','',scene.greeting(state)));
+      continueButton.hidden=!creak;
+      for(const pin of buttons) pin.setAttribute('aria-pressed',String(pin===step));
+    });
+    step.setAttribute('aria-label','Stufe '+(index+1));
+    step.setAttribute('aria-pressed','false');
+    return step;
+  });
+  steps.append(...buttons);
+  // Die Schaltflächen bleiben bei jeder Bildschirmbreite auf denselben Stufen.
+  figure.classList.add('stair-plate');
+  figure.insertBefore(steps,figure.querySelector('figcaption'));
+  copy.append(feedback);
 }
 function renderScene(){
   const scene=Szenen[state.scene],visit=Besuche[state.chapter];
@@ -281,7 +379,19 @@ function renderScene(){
     } else for(const pick of Spiel.choices(state)) {
       const b=button(pick.label,'choice',()=>go(pick.id));b.append(icon('arrow'));options.append(b);
     }
-    copy.append(options);grid.append(illustration(scene),copy);
+    const picture=illustration(scene);
+    if(scene.steps) {
+      const actions=el('div','stair-actions');
+      grid.classList.add('stair-layout');
+      stairs(scene,picture,actions,options);
+      actions.append(options);
+      grid.append(copy,picture,actions);
+    } else if(state.scene==='schluessel') {
+      const left=el('div','pattern-companion');
+      left.append(picture,Werkbank.muster(state.memory));
+      grid.append(left,copy);
+    } else grid.append(picture,copy);
+    if(!scene.steps) copy.append(options);
   }
   const link=button('Belege zu diesem Besuch','text-button',()=>showSources(state.chapter));
   link.prepend(icon('archive'));const foot=el('div','scene-foot');foot.append(link);
@@ -297,6 +407,19 @@ function render(focus=false){
   if(focus){window.scrollTo(0,0);game.querySelector('h1')?.focus({preventScroll:true});}
 }
 document.getElementById('book').prepend(icon('key'));
+const soundButton=document.getElementById('sound');
+function soundLabel() {
+  const enabled=Klaenge.enabled;
+  soundButton.setAttribute('aria-pressed',String(enabled));
+  soundButton.title=enabled?'Geräusche ausschalten':'Geräusche einschalten';
+  soundButton.replaceChildren(icon(enabled?'laut':'leise'));
+}
+soundButton.hidden=!(window.AudioContext||window.webkitAudioContext);
+soundButton.addEventListener('click',()=>{
+  if(Klaenge.toggle()) Klaenge.play('papier');
+  soundLabel();
+});
+soundLabel();
 document.getElementById('book').addEventListener('click',()=>{cover=true;render(true);});
 document.getElementById('album').prepend(icon('book'));
 document.getElementById('album').addEventListener('click',showAlbum);

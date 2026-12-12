@@ -1,4 +1,4 @@
-"""Alle 32 Familienwege im Browser spielen. Aufruf: python tests/browser.py [URL]."""
+"""Alle 96 Familienwege im Browser spielen. Aufruf: python tests/browser.py [URL]."""
 
 import argparse
 import asyncio
@@ -10,7 +10,7 @@ from itertools import product
 from playwright.async_api import async_playwright
 
 
-async def play(page, url, kiosk, memory, route, promise, ending, width, use_list):
+async def play(page, url, kiosk, memory, route, promise, reply, arrival, width, use_list):
     name = "Lene & Frieda"
     main = page.get_by_role("main")
     status = page.get_by_role("status")
@@ -23,12 +23,32 @@ async def play(page, url, kiosk, memory, route, promise, ending, width, use_list
         await page.get_by_role("button", name=label).press("Enter")
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, label)
 
+    async def illustration(motif, year=None):
+        # Auch am Handy soll der ganze Bildausschnitt bis zu den Schuhen sichtbar sein.
+        plate = page.locator(".story-art > img")
+        filename = f"{motif}-{year}" if year else motif
+        assert await plate.get_attribute("src") == f"bilder/{filename}.webp"
+        assert await plate.get_attribute("alt")
+        visible = await plate.evaluate("""async img => {
+            await img.decode();
+            const frame = img.clientWidth / img.clientHeight;
+            const picture = img.naturalWidth / img.naturalHeight;
+            return Math.min(frame / picture, picture / frame);
+        }""")
+        assert visible > 0.99, (filename, width, visible)
+
     async def map_step(chapter, place, action):
-        await press("Liste" if use_list else "Karte")
+        view = page.get_by_role("button", name="Liste" if use_list else "Karte", exact=True)
+        if chapter == 0 and place == "kiosk":
+            await view.press("Enter")
+        else:
+            assert await view.get_attribute("aria-pressed") == "true", "Kartenansicht wurde zurückgesetzt"
+        group = ".map-row" if use_list else ".map-pin"
         if place == "permit":
+            await page.locator(f'{group}[data-place="bridge"]').press("Enter")
+            assert not await page.locator(".map-actions .map-primary").count(), "Freier Übergang im Dezember"
             control = page.locator(".map-permit")
         else:
-            group = ".map-row" if use_list else ".map-pin"
             control = page.locator(f'{group}[data-place="{place}"]')
         if use_list:
             await control.press("Enter")
@@ -50,22 +70,34 @@ async def play(page, url, kiosk, memory, route, promise, ending, width, use_list
     await field.press("Enter")
     assert name in await main.inner_text()
 
+    await illustration("paeckchen")
     await press("Päckchen in die Manteltasche")
     await map_step(0, "kiosk", "Zum Kiosk gehen")
+    await illustration("strasse", 1948)
     await press("Die Tasse für Ruth" if kiosk == "tasse" else "Die wacklige Kiste")
     await map_step(0, "bridge", "Über die Brücke zu Minna gehen")
-    await press("Das Päckchen auf Minnas Tisch")
+    await illustration("treppe")
+    entry = "Das Päckchen auf Minnas Tisch"
+    for step in (1, 2):
+        await press(f"Stufe {step}")
+        assert not await page.get_by_role("button", name=entry).is_visible()
+    await press("Stufe 3")
+    await press(entry)
+    await illustration("kueche", 1948)
     await press("Bis zum Anschlag einsetzen")
     assert "nicht richtig" in await status.inner_text()
     for action in ["Neue Nadel drehen", "Bis zum Anschlag einsetzen", "Klemmschraube anziehen",
                    "Probelappen unterlegen", "Handrad langsam drehen", "Minna die Probe reichen"]:
         await press(action)
     await press("Eine schräge Tasche" if memory == "tasche" else "Einen doppelten Saum")
+    await press("Tuch herausziehen" if memory == "tasche" else "Saum aufklappen")
+    await press("Tuch einstecken" if memory == "tasche" else "Saum zurückfalten")
     people = route == "menschen"
     await press("Lotte und Ruth Zeit" if people else "Mit Minna das Schnittheft")
 
     await press("Den vertrauten Weg")
     await map_step(1, "kiosk", "Zum Kiosk gehen")
+    await illustration("strasse", 1957)
     before_reload = await heading.inner_text()
     await page.reload()
     await press("Spiel fortsetzen")
@@ -78,6 +110,7 @@ async def play(page, url, kiosk, memory, route, promise, ending, width, use_list
     else:
         await press("Bänder und Packpapier")
     await map_step(1, "bridge", "Über die Brücke zu Minna gehen")
+    await illustration("kueche", 1957)
     if people:
         await press("Das gefaltete Blatt")
     else:
@@ -89,22 +122,34 @@ async def play(page, url, kiosk, memory, route, promise, ending, width, use_list
     assert not await page.get_by_role("dialog").is_visible()
     await press("Den Brief zum Kiosk")
     await map_step(2, "kiosk", "Zum Kiosk gehen")
+    await illustration("strasse", 1961)
     await press("Am Kiosk auf die Wegkarte")
     await map_step(2, "bridge", "Auf der Kreuzberger Seite schreiben")
+    await illustration("kueche", 1961)
     assert name in await main.inner_text()
-    seam, pocket = "An das zu kurz gewordene Kleid", "An Ruths Griff zum Taschentuch"
+    seam, pocket = "An die zu kurz gewordene Jacke", "An Ruths Griff zum Taschentuch"
     await press(seam if memory == "tasche" else pocket)
     assert "Du denkst" in await status.inner_text()
     await press(pocket if memory == "tasche" else seam)
     assert f"Deine {name}" in await main.inner_text()
     await press("Meine Zeilen auf den Antwortbogen")
-    await press("Den Antwortbrief in Neukölln")
+    await press("Den Antwortbrief in Neukölln" if reply == "post" else "Jeden Samstag")
+    await illustration("brief")
 
     await press("Mit Ausweis und Passierschein")
     await map_step(3, "kiosk", "Zum Kiosk gehen")
+    await illustration("strasse", 1963)
     await press("Den Weg für heute prüfen")
-    if ending == "besuch":
+    if arrival != "brief":
         await map_step(3, "permit", "Am eingetragenen Übergang die Papiere zeigen")
+        stairs = "Auf der dritten Stufe grüßen"
+        assert not await page.get_by_role("button", name=stairs).is_visible()
+        if arrival == "knarren":
+            await press("Stufe 3")
+            await press(stairs)
+        else:
+            await press("Mit Minnas Schlüssel aufschließen")
+        await illustration("kueche", 1963)
         assert name in await main.inner_text()
         await press("Am selben Abend")
         await map_step(3, "permit", "Über den Übergang nach Hause gehen")
@@ -115,6 +160,27 @@ async def play(page, url, kiosk, memory, route, promise, ending, width, use_list
         await press("Den Weihnachtsbrief")
         title = "Vier Handschriften an einem Tisch" if people else "Ein Schnitt passt in einen Umschlag"
     assert await heading.inner_text() == title
+    await illustration("brief" if arrival == "brief" else "umschlag")
+    save = await page.evaluate("JSON.parse(localStorage.getItem('pytales:minnas-tuer:3'))")
+    assert save["edition"] == 4 and save["name"] == name
+    assert reply in save["picks"]
+    if arrival == "brief":
+        assert save["picks"][-2:] == ["stay", "umschlag"]
+    else:
+        assert save["picks"][-4:] == ["kitchen", arrival, "rueckweg", "home"]
+
+    await press("Mein Familienalbum ansehen")
+    change = page.get_by_role("button", name="Wahl ändern").last
+    await change.press("Enter")
+    assert await page.get_by_role("button", name="Zurück zum Album").evaluate("btn => btn === document.activeElement")
+    await page.keyboard.press("Enter")
+    assert await change.evaluate("btn => btn === document.activeElement")
+    assert save == await page.evaluate("JSON.parse(localStorage.getItem('pytales:minnas-tuer:3'))")
+    await change.press("Enter")
+    await press("Hier neu entscheiden")
+    earlier = await page.evaluate("JSON.parse(localStorage.getItem('pytales:minnas-tuer:3'))")
+    assert earlier["picks"] == save["picks"][:(-2 if arrival == "brief" else -3)]
+    assert await heading.inner_text() == ("Eine Grenze auf dem Familienweg" if arrival == "brief" else "Fünfzehn Jahre später")
     assert not errors, errors
     return title
 
@@ -141,14 +207,14 @@ async def run(url, chromium):
         paths = []
         for kiosk, memory, route in product(["tasse", "kiste"], ["saum", "tasche"], ["menschen", "arbeit"]):
             promises = ["lied", "rezept"] if route == "menschen" else ["band", "pfeil"]
-            for promise, ending in product(promises, ["besuch", "brief"]):
-                paths.append((kiosk, memory, route, promise, ending))
+            for promise, reply, arrival in product(promises, ["post", "samstag"], ["knarren", "aufschliessen", "brief"]):
+                paths.append((kiosk, memory, route, promise, reply, arrival))
         try:
             titles = await asyncio.gather(*(run_path(i, path) for i, path in enumerate(paths)))
         finally:
             await browser.close()
     counts = Counter(titles)
-    assert len(titles) == 32 and sorted(counts.values()) == [8, 8, 8, 8]
+    assert len(titles) == 96 and sorted(counts.values()) == [16, 16, 32, 32]
     print(f"{len(titles)} vollständige Wege in Chromium. Karte und Liste, 320 bis 1280 px.")
     for title, count in counts.items():
         print(f"  {count} × {title}")
